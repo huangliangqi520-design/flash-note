@@ -1,0 +1,48 @@
+        async function handleSearch(event) {
+            if (event.key === 'Enter') {
+                const query = event.target.value;
+                if (!query) return;
+                
+                const transcriptBody = document.getElementById('transcriptBody');
+                transcriptBody.innerHTML = `
+                    <div style="text-align:center; color:#2563eb; margin-top:100px;">
+                        <div class="wave-anim" style="justify-content:center;">
+                            <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+                        </div>
+                        <div style="margin-top:20px; font-weight:bold;">正在翻阅你的所有闪记...</div>
+                    </div>
+                `;
+                
+                try {
+                    const res = await fetch(`${API_BASE}/ask`, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ question: query })
+                    });
+                    const data = await res.json();
+                    
+                    transcriptBody.innerHTML = `
+                        <div class="ai-card" style="max-width:700px; margin: 20px auto; border-top: 4px solid #2563eb;">
+                            <div class="ai-header">🧠 AI 检索结果</div>
+                            <div class="ai-content" style="font-size:16px;">${simpleMarked(data.answer)}</div>
+                            <div style="margin-top:30px; text-align:right;">
+                                <button onclick="location.reload()" style="padding:8px 16px; border-radius:8px; border:1px solid #e2e8f0; background:#f8fafc; cursor:pointer;">返回记录列表</button>
+                            </div>
+                        </div>
+                    `;
+                } catch (e) {
+                    transcriptBody.innerHTML = "检索失败，请确认后端已启动";
+                }
+            }
+        }
+
+        function formatTime(seconds) {
+            const min = Math.floor(seconds / 60);
+            const sec = Math.floor(seconds % 60);
+            return `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+        }
+
+        fetchHistory();
+    </script>
+</body>
+</html>
