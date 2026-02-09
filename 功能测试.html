@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlashNote 功能测试</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        h1 { margin-bottom: 20px; color: #333; }
+        .test-section { background: white; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .test-title { font-size: 18px; font-weight: 600; margin-bottom: 15px; color: #667eea; }
+        .test-item { padding: 12px; border-left: 3px solid #e2e8f0; margin-bottom: 10px; background: #f8f9fa; border-radius: 4px; }
+        .test-item.success { border-left-color: #10b981; background: #f0fdf4; }
+        .test-item.error { border-left-color: #ef4444; background: #fef2f2; }
+        .test-item.pending { border-left-color: #f59e0b; background: #fffbeb; }
+        .btn { padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; margin-right: 10px; }
+        .btn:hover { background: #5568d3; }
+        .btn-secondary { background: #64748b; }
+        .btn-secondary:hover { background: #475569; }
+        .result { margin-top: 10px; padding: 10px; background: #f1f5f9; border-radius: 4px; font-size: 13px; font-family: monospace; white-space: pre-wrap; }
+        .status { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+        .status.success { background: #d1fae5; color: #065f46; }
+        .status.error { background: #fee2e2; color: #991b1b; }
+        .status.pending { background: #fef3c7; color: #92400e; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 FlashNote 功能测试</h1>
+        
+        <div class="test-section">
+            <div class="test-title">测试控制</div>
+            <button class="btn" onclick="runAllTests()">运行所有测试</button>
+            <button class="btn btn-secondary" onclick="clearResults()">清空结果</button>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">测试1：后端连接</div>
+            <div id="test1" class="test-item pending">
+                <span class="status pending">待测试</span> 检查后端服务是否运行
+            </div>
+            <div id="result1" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">测试2：试用状态查询</div>
+            <div id="test2" class="test-item pending">
+                <span class="status pending">待测试</span> GET /trial/status
+            </div>
+            <div id="result2" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">测试3：设备ID获取</div>
+            <div id="test3" class="test-item pending">
+                <span class="status pending">待测试</span> GET /device/id
+            </div>
+            <div id="result3" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">测试4：License激活（测试密钥）</div>
+            <div id="test4" class="test-item pending">
+                <span class="status pending">待测试</span> POST /license/activate
+            </div>
+            <div id="result4" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">测试5：统计数据</div>
+            <div id="test5" class="test-item pending">
+                <span class="status pending">待测试</span> GET /stats
+            </div>
+            <div id="result5" class="result" style="display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API = "http://127.0.0.1:8011";
+
+        async function runAllTests() {
+            await test1();
+            await test2();
+            await test3();
+            await test4();
+            await test5();
+        }
+
+        async function test1() {
+            const testEl = document.getElementById('test1');
+            const resultEl = document.getElementById('result1');
+            
+            try {
+                const res = await fetch(`${API}/stats`, { method: 'GET' });
+                if (res.ok) {
+                    updateTest(testEl, resultEl, true, '后端服务运行正常', await res.json());
+                } else {
+                    updateTest(testEl, resultEl, false, `HTTP ${res.status}`, null);
+                }
+            } catch (e) {
+                updateTest(testEl, resultEl, false, '无法连接后端，请确保后端已启动', e.message);
+            }
+        }
+
+        async function test2() {
+            const testEl = document.getElementById('test2');
+            const resultEl = document.getElementById('result2');
+            
+            try {
+                const res = await fetch(`${API}/trial/status`);
+                const data = await res.json();
+                
+                if (res.ok) {
+                    const msg = `试用状态: ${data.message}\n有效: ${data.is_valid}\n剩余天数: ${data.days_left}\n剩余分钟: ${data.minutes_left}`;
+                    updateTest(testEl, resultEl, true, msg, data);
+                } else {
+                    updateTest(testEl, resultEl, false, '请求失败', data);
+                }
+      } catch (e) {
+                updateTest(testEl, resultEl, false, '测试失败', e.message);
+            }
+        }
+
+        async function test3() {
+            const testEl = document.getElementById('test3');
+            const resultEl = document.getElementById('result3');
+            
+            try {
+                const res = await fetch(`${API}/device/id`);
+                const data = await res.json();
+                
+                if (res.ok && data.device_id) {
+                    updateTest(testEl, resultEl, true, `设备ID: ${data.device_id}`, data);
+                } else {
+                    updateTest(testEl, resultEl, false, '获取失败', data);
+                }
+            } catch (e) {
+                updateTest(testEl, resultEl, false, '测试失败', e.message);
+            }
+        }
+
+        async function test4() {
+            const testEl = document.getElementById('test4');
+            const resultEl = document.getElementById('result4');
+            
+            try {
+                // 使用测试License
+                const testLicense = "FLASH-TEST-1234-5678-ABCD";
+                const res = await fetch(`${API}/license/activate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ license_key: testLicense })
+                });
+                const data = await res.json();
+                
+                if (res.ok) {
+                    const msg = data.success ? '激活成功' : `激活失败: ${data.message}`;
+                    updateTest(testEl, resultEl, data.success, msg, data);
+                } else {
+                    updateTest(testEl, resultEl, false, '请求失败', data);
+                }
+            } catch (e) {
+                updateTest(testEl, resultEl, false, '测试失败', e.message);
+            }     }
+
+        async function test5() {
+            const testEl = document.getElementById('test5');
+            const resultEl = document.getElementById('result5');
+            
+            try {
+                const res = await fetch(`${API}/stats`);
+                const data = await res.json();
+                
+                if (res.ok) {
+                    const msg = `笔记数: ${data.notes_count}\n待办: ${data.todo_stats[0]}\n进行: ${data.todo_stats[1]}\n完成: ${data.todo_stats[2]}`;
+                    updateTest(testEl, resultEl, true, msg, data);
+                } else {
+                    updateTest(testEl, resultEl, false, '请求失败', data);
+                }
+            } catch (e) {
+                updateTest(testEl, resultEl, false, '测试失败', e.message);
+            }
+        }
+
+        function updateTest(testEl, resultEl, success, message, data) {
+            const statusClass = success ? 'success' : 'error';
+            const statusText = success ? '✅ 通过' : '❌ 失败';
+            
+            testEl.className = `test-item ${statusClass}`;
+            testEl.innerHTML = `<span class="status ${statusClass}">${statusText}</span> ${message}`;
+            
+            if (data) {
+                resultEl.textContent = JSON.stringify(data, null, 2);
+                resultEl.style.display = 'block';
+            }
+        }
+
+        function clearResults() {
+            for (let i = 1; i <= 5; i++) {
+                const testEl = document.getElementById(`test${i}`);
+                const resultEl = document.getElementById(`result${i}`);
+                testEl.className = 'test-item pending';
+                testEl.innerHTML = testEl.innerHTML.replace(/✅ 通过|❌ 失败/, '<span class="status pending">待测试</span>');
+                resultEl.style.display = 'none';
+           }
+    </script>
+</body>
+</html>

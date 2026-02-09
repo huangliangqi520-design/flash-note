@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>FlashNote 功能测试</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        h1 { margin-bottom: 20px; color: #333; }
+        .test-section { background: white; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .test-title { font-size: 18px; font-weight: 600; margin-bottom: 15px; color: #667eea; }
+        .test-item { padding: 12px; border-left: 3px solid #e2e8f0; margin-bottom: 10px; background: #f8f9fa; border-radius: 4px; }
+        .test-item.success { border-left-color: #10b981; background: #f0fdf4; }
+        .test-item.error { border-left-color: #ef4444; background: #fef2f2; }
+        .btn { padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; margin-right: 10px; }
+        .btn:hover { background: #5568d3; }
+        .result { margin-top: 10px; padding: 10px; background: #f1f5f9; border-radius: 4px; font-size: 13px; font-family: monospace; white-space: pre-wrap; max-height: 200px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 FlashNote 功能测试</h1>
+        
+        <div class="test-section">
+            <div class="test-title">测试控制</div>
+            <button class="btn" onclick="runAllTests()">运行所有测试</button>
+            <p style="margin-top: 10px; color: #666; font-size: 14px;">
+                ⚠️ 请确保后端已启动：<code>python backend/main_v2.py</code>
+            </p>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">测试1：后端连接</div>
+            <div id="test1" class="test-item">等待测试...</div>
+            <div id="result1" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">测试2：试用状态</div>
+            <div id="test2" class="test-item">等待测试...</div>
+            <div id="result2" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">测试3：设备ID</div>
+            <div id="test3" class="test-item">等待测试...</div>
+            <div id="result3" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">测试4：License激活</div>
+            <div id="test4" class="test-item">等待测试...</div>
+            <div id="result4" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="test-title">测试5：统计数据</div>
+            <div id="test5" class="test-item">等待测试...</div>
+            <div id="result5" class="result" style="display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API = "http://127.0.0.1:8011";
+
+        async function runAllTests() {
+            await test1();
+            await delay(500);
+            await test2();
+            await delay(500);
+            await test3();
+            await delay(500);
+            await test4();
+            await delay(500);
+            await test5();
+        }
+
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        async function test1() {
+            const testEl = document.getElementById('test1');
+            const resultEl = document.getElementById('result1');
+            testEl.textContent = '测试中...';
+            
+            try {
+                const res = await fetch(`${API}/stats`);
+                if (res.ok) {
+                    const data = await res.json();
+                    testEl.className = 'test-item success';
+                    testEl.textContent = '✅ 后端服务运行正常';
+                    resultEl.textContent = JSON.stringify(data, null, 2);
+                    resultEl.style.display = 'block';
+                } else {
+                    testEl.className = 'test-item error';
+                    testEl.textContent = `❌ HTTP ${res.status}`;
+                }
+            } catch (e) {
+                testEl.className = 'test-item error';
+                testEl.textContent = '❌ 无法连接后端，请确保后端已启动';
+                resultEl.textContent = e.message;
+                resultEl.style.display = 'block';
+            }
+        }
+
+        async function test2() {
+            const testEl = document.getElementById('test2');
+            const resultEl = document.getElementById('result2');
+            testEl.textContent = '测试中...';
+            
+            try {
+                const res = await fetch(`${API}/trial/status`);
+                const data = await res.json();
+                
+                if (res.ok) {
+                    testEl.className = 'test-item success';
+                    testEl.textContent = `✅ ${data.message} (剩余${data.days_left}天/${data.minutes_left}分钟)`;
+                    resultEl.textContent = JSON.stringify(data, null, 2);
+                    resultEl.style.display = 'block';
+                } else {
+                    testEl.className = 'test-item error';
+                    testEl.textContent = '❌ 请求失败';
+                }
+            } catch (e) {
+                testEl.className = 'test-item error';
+                testEl.textContent = '❌ 测试失败: ' + e.message;
+            }
+        }
+
+        async function test3() {
+            const testEl = document.getElementById('test3');
+            const resultEl = document.getElementById('result3');
+            testEl.textContent = '测试中...';
+            
+            try {
+                const res = await fetch(`${API}/device/id`);
+                const data = await res.json();
+                
+                if (res.ok && data.device_id) {
+                    testEl.className = 'test-item success';
+                    testEl.textContent = `✅ 设备ID: ${data.device_id}`;
+                    resultEl.textContent = JSON.stringify(data, null, 2);
+                    resultEl.style.display = 'block';
+                } else {
+                    testEl.className = 'test-item error';
+                    testEl.textContent = '❌ 获取失败';
+                }
+            } catch (e) {
+                testEl.className = 'test-item error';
+                testEl.textContent = '❌ 测试失败: ' + e.message;
+            }
+        }
+
+        async function test4() {
+            const testEl = document.getElementById('test4');
+            const resultEl = document.getElementById('result4');
+            testEl.textContent = '测试中...';
+            
+            try {
+                const testLicense = "FLASH-TEST-1234-5678-ABCD";
+                const res = await fetch(`${API}/license/activate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ license_key: testLicense })
+                });
+                const data = await res.json();
+                
+                if (res.ok) {
+                    if (data.success) {
+                        testEl.className = 'test-item success';
+                        testEl.textContent = '✅ License激活成功';
+                    } else {
+                        testEl.className = 'test-item error';
+                        testEl.textContent = `❌ ${data.message}`;
+                    }
+                    resultEl.textContent = JSON.stringify(data, null, 2);
+                    resultEl.style.display = 'block';
+                } else {
+                    testEl.className = 'test-item error';
+                    testEl.textContent = '❌ 请求失败';
+                }
+            } catch (e) {
+                testEl.className = 'test-item error';
+                testEl.textContent = '❌ 测试失败: ' + e.message;
+            }
+        }
+
+        async function test5() {
+            const testEl = document.getElementById('test5');
+            const resultEl = document.getElementById('result5');
+            testEl.textContent = '测试中...';
+            
+            try {
+                const res = await fetch(`${API}/stats`);
+                const data = await res.json();
+                
+                if (res.ok) {
+                    testEl.className = 'test-item success';
+                    testEl.textContent = `✅ 笔记:${data.notes_count} 待办:${data.todo_stats[0]} 进行:${data.todo_stats[1]} 完成:${data.todo_stats[2]}`;
+                    resultEl.textContent = JSON.stringify(data, null, 2);
+                    resultEl.style.display = 'block';
+                } else {
+                    testEl.className = 'test-item error';
+                    testEl.textContent = '❌ 请求失败';
+                }
+            } catch (e) {
+                testEl.className = 'test-item error';
+                testEl.textContent = '❌ 测试失败: ' + e.message;
+            }
+        }
+    </script>
+</body>
+</html>
