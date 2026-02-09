@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlashNote - 试用与激活</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .container { background: white; border-radius: 20px; padding: 40px; max-width: 500px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        h1 { font-size: 28px; margin-bottom: 10px; color: #333; }
+        .subtitle { color: #666; margin-bottom: 30px; font-size: 14px; }
+        .status-card { background: #f8f9fa; border-radius: 12px; padding: 20px; margin-bottom: 20px; border-left: 4px solid #667eea; }
+        .status-card.expired { border-left-color: #ef4444; background: #fef2f2; }
+        .status-card.active { border-left-color: #10b981; background: #f0fdf4; }
+        .status-title { font-weight: 600; margin-bottom: 10px; font-size: 16px; }
+        .status-info { font-size: 14px; color: #666; line-height: 1.6; }
+        .status-info strong { color: #333; }
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; margin-bottom: 8px; font-weight: 500; color: #333; font-size: 14px; }
+        .input-group input { width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px; transition: 0.2s; }
+        .input-group input:focus { outline: none; border-color: #667eea; }
+        .btn { width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .btn-primary { background: #667eea; color: white; }
+        .btn-primary:hover { background: #5568d3; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4); }
+        .btn-secondary { background: #f1f5f9; color: #64748b; margin-top: 10px; }
+        .btn-secondary:hover { background: #e2e8f0; }
+        .device-id { background: #f8f9fa; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 12px; color: #666; margin-top: 10px; word-break: break-all; }
+        .alert { padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; }
+        .alert-success { background: #d1fae5; color: #065f46; border: 1px solid #10b981; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #ef4444; }
+        .hidden { display: none; }
+        .loading { text-align: center; color: #667eea; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ FlashNote</h1>
+        <p class="subtitle">音视频转文本 + AI智能摘要</p>
+
+        <div id="alert" class="alert hidden"></div>
+
+        <div id="statusCard" class="status-card">
+            <div class="status-title">正在加载...</div>
+            <div class="status-info"></div>
+        </div>
+
+        <div id="licenseForm">
+            <div class="input-group">
+                <label for="licenseKey">License 激活码</label>
+                <input type="text" id="licenseKey" placeholder="FLASH-XXXX-XXXX-XXXX-XXXX">
+            </div>
+            <button class="btn btn-primary" onclick="activateLicense()">激活 License</button>
+            <button class="btn btn-secondary" onclick="showDeviceId()">查看设备ID</button>
+        </div>
+
+        <div id="deviceInfo" class="hidden">
+            <p style="font-size: 14px; color: #666; margin-bottom: 10px;">购买License时需要提供此设备ID：</p>
+            <div class="device-id" id="deviceId">加载中...</div>
+            <button class="btn btn-secondary" onclick="copyDeviceId()">复制设备ID</button>
+        </div>
+    </div>
+
+    <script>
+        const API = "http://127.0.0.1:8011";
+        let currentDeviceId = "";
+
+        // 页面加载时检查状态
+        window.onload = () => {
+            checkStatus();
+            loadDeviceId();
+        };
+
+        async function checkStatus() {
+            try {
+                const res = await fetch(`${API}/trial/status`);
+                const status = await res.json();
+                
+                const card = document.getElementById('statusCard');
+                const title = card.querySelector('.status-title');
+                const info = card.querySelector('.status-info');
+
+                if (status.is_licensed) {
+                    card.className = 'status-card active';
+                    title.textContent = '✅ 已激活专业版';
+                    info.innerHTML = '<strong>感谢支持！</strong><br>您可以无限制使用所有功能。';
+                    document.getElementById('licenseForm').classList.add('hidden');
+                } else if (status.is_valid) {
+                    card.className = 'status-card';
+                    title.textContent = '🎁 试用中';
+                    info.innerHTML = `
+                        <strong>剩余时间：</strong>${status.days_left} 天<br>
+                        <strong>剩余时长：</strong>${status.minutes_left} 分钟<br>
+                        <span style="color: #ef4444; font-size: 12px;">试用到期后需要购买License继续使用</span>
+                    `;
+           } else {
+                    card.className = 'status-card expired';
+                    title.textContent = '⚠️ 试用已到期';
+                    info.innerHTML = '<strong>请购买License激活</strong><br>激活后可无限制使用所有功能。';
+                }
+            } catch (e) {
+                showAlert('无法连接到后端服务，请确保后端已启动', 'error');
+            }
+        }
+
+        async function loadDeviceId() {
+            try {
+                const res = await fetch(`${API}/device/id`);
+                const data = await res.json();
+                currentDeviceId = data.device_id;
+                document.getElementById('deviceId').textContent = currentDeviceId;
+            } catch (e) {
+                console.error('加载设备ID失败', e);
+            }
+        }
+
+        async function activateLicense() {
+            const licenseKey = document.getElementById('licenseKey').value.trim();
+            
+            if (!licenseKey) {
+                showAlert('请输入License激活码', 'error');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API}/license/activate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ license_key: licenseKey })
+                });
+                
+                const result = await res.json();
+                
+                if (result.success) {
+                    showAlert('激活成功！正在刷新...', 'success');
+                    setTimeout(() => {
+                        checkStatus();
+                        document.getElementById('licenseKey').value = '';
+                    }, 1500);
+                } else {
+                    showAlert(result.message, 'error');
+                }
+            } catch (e) {
+                showAlert('激活失败，请检查网络连接', 'error');
+            }
+        }
+
+        function showDeviceId() {
+            const deviceInfo = document.getElementById('deviceInfo');
+            deviceInfo.classList.toggle('hidden');
+        }
+
+        function copyDeviceId() {
+            navigator.clipboard.writeText(currentDeviceId).then(() => {
+                showAlert('设备ID已复制到剪贴板', 'success');
+            });
+        }
+
+        function showAlert(message, type) {
+            const alert = document.getElementById('alert');
+            alert.textContent = message;
+            alert.className = `alert alert-${type}`;
+            setTimeout(() => {
+                alert.classList.add('hidden');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
